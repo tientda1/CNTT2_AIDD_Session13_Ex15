@@ -37,6 +37,22 @@ const send = (response, status, body) => {
   response.end(JSON.stringify(body));
 };
 
+const parseRoomId = (value) => {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value === 'string' && /^\d+$/.test(value)) {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+  return null;
+};
+
+const isValidDate = (value) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && addDaysISO(value, 0) === value;
+
+const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
+
 const sendStatic = (response, filePath, headOnly) => {
   const ext = extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
@@ -73,7 +89,7 @@ const serveFrontend = (request, response, pathname) => {
   return response.end('Not found');
 };
 
-createServer(async (request, response) => {
+const handleRequest = async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
   if (request.method === 'GET' && url.pathname === '/api/health') {
     return send(response, 200, {ok: true});
@@ -125,10 +141,12 @@ createServer(async (request, response) => {
       skipConflicts = false,
     } = body;
 
-    const isValidDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && addDaysISO(date, 0) === date;
-    const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
-    const room = db.prepare('SELECT id FROM rooms WHERE id = ?').get(Number(roomId) || 0);
-    if (!room || !isFilled(owner) || !isFilled(title) || !isValidDate || !isValidTimeRange(startTime, endTime)) {
+    const normalizedRoomId = parseRoomId(roomId);
+    const room =
+      normalizedRoomId === null
+        ? undefined
+        : db.prepare('SELECT id FROM rooms WHERE id = ?').get(normalizedRoomId);
+    if (!room || !isFilled(owner) || !isFilled(title) || !isValidDate(date) || !isValidTimeRange(startTime, endTime)) {
       return send(response, 400, {error: 'Thông tin chưa hợp lệ'});
     }
 
@@ -137,10 +155,10 @@ createServer(async (request, response) => {
     );
 
     if (!repeatWeekly) {
-      const clash = clashStmt.get(roomId, date, endTime, startTime);
+      const clash = clashStmt.get(normalizedRoomId, date, endTime, startTime);
       if (clash) return send(response, 409, {error: 'Phòng đã có người đặt trong giờ này'});
       db.prepare("INSERT INTO bookings (room_id, owner, title, date, start_time, end_time, status) VALUES (?, ?, ?, ?, ?, ?, 'booked')").run(
-        roomId, owner, title, date, startTime, endTime,
+        normalizedRoomId, owner, title, date, startTime, endTime,
       );
       return send(response, 201, {ok: true});
     }
@@ -153,7 +171,7 @@ createServer(async (request, response) => {
     const conflictDates = [];
     const availableDates = [];
     for (const candidateDate of candidateDates) {
-      if (clashStmt.get(roomId, candidateDate, endTime, startTime)) {
+      if (clashStmt.get(normalizedRoomId, candidateDate, endTime, startTime)) {
         conflictDates.push(candidateDate);
       } else {
         availableDates.push(candidateDate);
@@ -180,7 +198,7 @@ createServer(async (request, response) => {
     db.exec('BEGIN');
     try {
       for (const availableDate of availableDates) {
-        insertStmt.run(roomId, owner, title, availableDate, startTime, endTime, seriesId);
+        insertStmt.run(normalizedRoomId, owner, title, availableDate, startTime, endTime, seriesId);
       }
       db.exec('COMMIT');
     } catch (error) {
@@ -298,4 +316,12 @@ createServer(async (request, response) => {
     }
   }
   return send(response, 404, {error: 'Không tìm thấy'});
+};
+
+createServer((request, response) => {
+  handleRequest(request, response).catch((error) => {
+    console.error(error);
+    if (response.headersSent) return response.end();
+    return send(response, 500, {error: 'Lỗi máy chủ'});
+  });
 }).listen(port, () => console.log(`App listening on port ${port}`));
