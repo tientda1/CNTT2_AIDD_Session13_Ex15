@@ -1,0 +1,30 @@
+
+> gate
+> node scripts/release-gate.mjs
+
+=== CỔNG KIỂM TRƯỚC KHI ĐƯA WEB LÊN MẠNG ===
+Thời điểm chạy (UTC): 2026-12-30T02:29:51.144Z
+Cấu hình: body tối đa 16384 byte; title tối đa 200 ký tự; owner tối đa 100 ký tự
+Mỗi kịch bản dùng server + CSDL tạm riêng, không chạm server/data.db
+
+PASS  G1 — Máy chủ không tắt vì dữ liệu hỏng (546ms)
+      · 15 trường hợp dữ liệu hỏng đều trả 4xx và GET /api/health vẫn 200 sau mỗi request
+FAIL  G2 — Dữ liệu quá lớn bị từ chối (391ms)
+      × body JSON ~20 KiB (vượt 16 KiB): nhận HTTP 201, mong đợi 413; title 100.000 ký tự: nhận HTTP 201, mong đợi 413; title 201 ký tự (vượt 1 ký tự): nhận HTTP 201, mong đợi 400; owner 101 ký tự (vượt 1 ký tự): nhận HTTP 201, mong đợi 400; body vượt giới hạn gửi tới cancel: nhận HTTP 200, mong đợi 413; body vượt giới hạn gửi tới reschedule: nhận HTTP 409, mong đợi 413
+PASS  G3 — Kết quả không phụ thuộc múi giờ máy chủ (638ms)
+      · Hàm ngày giờ (UTC, America/New_York, Asia/Ho_Chi_Minh, Pacific/Kiritimati) cùng cho kết quả giờ Việt Nam qua các mốc nửa đêm và tuần qua đổi giờ mùa
+      · Server ở TZ America/Los_Angeles và Pacific/Kiritimati cho kết quả giống nhau và khớp giờ Việt Nam (hủy 23:58 → 200; hủy 00:00 → 409; đổi 23:57 → 200)
+PASS  G4 — Dữ liệu người dùng không bị mất khi hủy hoặc sửa (396ms)
+      · Đổi giờ: bản ghi giữ nguyên id, phòng, người, tiêu đề, ngày; chỉ startTime/endTime đổi
+      · Đổi giờ thất bại do trùng lịch: giờ cũ 10:00–11:00 còn nguyên
+      · Hủy lịch: bản ghi vẫn còn đủ trường, chỉ status đổi sang cancelled
+      · Hủy chuỗi: đủ 3 bản ghi, chỉ trạng thái các buổi chưa bắt đầu đổi sang cancelled
+      · Khởi động lại server với cùng tệp CSDL: mọi bản ghi và trạng thái còn nguyên
+PASS  G5 — Cổng không đụng dữ liệu thật và dọn sạch tài nguyên (1ms)
+      · server/data.db không tồn tại trước và sau khi chạy cổng (không bị tạo mới)
+      · 5 thư mục CSDL tạm đã được dọn sạch
+
+=== TỔNG KẾT CỔNG ===
+Đạt 4/5 phép kiểm
+CHƯA CHO LÊN MẠNG — còn trượt: G2
+EXIT_CODE=1 

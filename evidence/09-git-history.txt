@@ -1,0 +1,5 @@
+* 1c0cafa (demo/break-soft-cancel) demo: break soft cancel by deleting the booking row
+* 8a2f063 (HEAD -> master) fix: reject oversized request bodies and overlong title/owner fields
+* f4bc333 fix: reject malformed roomId and keep server alive on bad input data
+* ffca8d4 test: add release gate with malformed, oversized, timezone and data-loss checks
+* 01b6e18 chore: starting point

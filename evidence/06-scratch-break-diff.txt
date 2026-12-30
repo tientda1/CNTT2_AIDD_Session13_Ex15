@@ -1,0 +1,21 @@
+commit 1c0cafaf3dcc8580dfa2fbebc22d70b89ff71fe2
+Author: tientda1 <shadowsgamer371@gmail.com>
+Date:   Wed Dec 30 09:30:27 2026 +0700
+
+    demo: break soft cancel by deleting the booking row
+    
+    Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
+
+diff --git a/server/index.js b/server/index.js
+index 33a2e28..1bf21c5 100644
+--- a/server/index.js
++++ b/server/index.js
+@@ -283,7 +283,7 @@ const handleRequest = async (request, response) => {
+         return send(response, 409, {error: 'Không thể hủy lịch đã bắt đầu hoặc đã qua'});
+       }
+       if (existing.status === 'booked') {
+-        db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
++        db.prepare('DELETE FROM bookings WHERE id = ?').run(bookingId);
+         cancelledIds = [bookingId];
+       }
+     }
